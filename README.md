@@ -5,6 +5,7 @@ CONTENTS OF THIS FILE
 * Requirements
 * Installation
 * Configuration
+* Uploading videos from code
 * Notices
 * Troubleshooting
 * Maintainers
@@ -67,6 +68,76 @@ Without the local library, the JavaScript is loaded from jsDelivr CDN.
    selecting "Bunny stream" from the dropdown of "Media source". Select the
    library that was created in step 2.
 
+
+# UPLOADING VIDEOS FROM CODE
+
+A library that allows uploads ("Allow uploads" in its settings) lets Drupal
+create the Bunny video of a media item, and the browser send the file straight
+to Bunny Stream over [TUS](https://tus.io/). The file never passes through
+Drupal.
+
+## 1. Create the media item
+
+Set the media's source field to
+`\Drupal\bunny_stream\BunnyStreamSourceInterface::PENDING_UPLOAD` and save it.
+Saving creates a video in Bunny Stream, titled with the media name, and stores
+its GUID in the source field. If Bunny Stream refuses, the save throws an
+`EntityStorageException` and nothing is stored; the reason is logged in the
+`bunny_stream` channel.
+
+```php
+use Drupal\bunny_stream\BunnyStreamSourceInterface;
+use Drupal\Core\Entity\EntityStorageException;
+use Drupal\media\Entity\Media;
+
+$media = Media::create([
+  'bundle' => 'video',
+  'name' => 'Interview',
+  // The media type's source field.
+  'field_media_bunny_stream' => BunnyStreamSourceInterface::PENDING_UPLOAD,
+]);
+try {
+  $media->save();
+}
+catch (EntityStorageException $e) {
+  // Bunny Stream could not create the video.
+}
+```
+
+The video is created only on save, after validation, so forms that are
+abandoned leave nothing behind in Bunny.
+
+## 2. Upload the file
+
+Either send the user to the media's upload page, `/media/{media}/upload`
+(route `entity.media.bunny_stream_upload`), or upload the file from your own
+JavaScript with the `bunny_stream/uploader` library:
+
+```js
+if (Drupal.bunnyStream.isSupported()) {
+  const { promise, abort } = Drupal.bunnyStream.upload(file, {
+    // The media's bunny_stream.media_upload_signature route.
+    signatureUrl: Drupal.url(`media/${mediaId}/upload/signature`),
+    onProgress: (bytesSent, bytesTotal) => {},
+    onRetry: (error, retryAttempt) => {},
+  });
+  await promise;
+}
+```
+
+The promise resolves once Bunny Stream has the whole file. It rejects when
+the upload fails, with an error whose `stage` is `signature` if the upload
+could not be started, or with an error named `AbortError` after `abort()`.
+`abort()` keeps the partial upload: uploading the same file to the same video
+again resumes it. Failed requests are retried with increasing delays.
+
+The signature route is `POST /media/{media}/upload/signature`. It needs update
+access to the media, a library that allows uploads, and the `X-CSRF-Token`
+header, which `Drupal.bunnyStream.upload()` sends. The API shows nothing to
+the user; build the progress and messages around it.
+
+Bunny Stream encodes the video after the upload. The `Finished` webhook then
+updates the media's metadata and thumbnail.
 
 # NOTICES
 
