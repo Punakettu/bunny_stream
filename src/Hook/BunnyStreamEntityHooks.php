@@ -27,9 +27,6 @@ final readonly class BunnyStreamEntityHooks {
   /**
    * Implements hook_media_presave().
    *
-   * Creates the Bunny video of a pending upload. This runs only once the media
-   * has passed validation, so abandoned forms leave nothing behind in Bunny.
-   *
    * Stores the video metadata when the video changes, or when it is missing
    * because Bunny had not processed the video yet.
    */
@@ -75,9 +72,6 @@ final readonly class BunnyStreamEntityHooks {
 
   /**
    * Creates the Bunny video of a pending upload.
-   *
-   * Only for a library that allows uploads: elsewhere the file could never be
-   * sent, since no upload signature is given, and the video would stay empty.
    *
    * @throws \Drupal\Core\Entity\EntityStorageException
    *   If the video could not be created.
