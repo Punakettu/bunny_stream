@@ -71,10 +71,9 @@ Without the local library, the JavaScript is loaded from jsDelivr CDN.
 
 # UPLOADING VIDEOS FROM CODE
 
-A library that allows uploads ("Allow uploads" in its settings) lets Drupal
-create the Bunny video of a media item, and the browser send the file straight
-to Bunny Stream over [TUS](https://tus.io/). The file never passes through
-Drupal.
+A library that allows uploads lets Drupal create the Bunny video of a media
+item, and the browser send the file straight to Bunny Stream over
+[TUS](https://tus.io/).
 
 ## 1. Create the media item
 
@@ -82,8 +81,7 @@ Set the media's source field to
 `\Drupal\bunny_stream\BunnyStreamSourceInterface::PENDING_UPLOAD` and save it.
 Saving creates a video in Bunny Stream, titled with the media name, and stores
 its GUID in the source field. If Bunny Stream refuses, the save throws an
-`EntityStorageException` and nothing is stored; the reason is logged in the
-`bunny_stream` channel.
+`EntityStorageException`.
 
 ```php
 use Drupal\bunny_stream\BunnyStreamSourceInterface;
@@ -103,9 +101,6 @@ catch (EntityStorageException $e) {
   // Bunny Stream could not create the video.
 }
 ```
-
-The video is created only on save, after validation, so forms that are
-abandoned leave nothing behind in Bunny.
 
 ## 2. Upload the file
 
