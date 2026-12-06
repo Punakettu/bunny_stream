@@ -100,4 +100,29 @@ final class PendingUploadTest extends KernelTestBase {
     $this->assertSame([], Media::loadMultiple());
   }
 
+  /**
+   * A library that does not allow uploads gets no video, and nothing is stored.
+   */
+  public function testUploadsNotAllowedStoresNothing(): void {
+    $this->disallowUploads();
+    $this->mockHttpClient($this->getFixtureResponse('createVideo'));
+
+    $media = Media::create([
+      'bundle' => $this->mediaType->id(),
+      'name' => 'Kissa leikkii',
+      $this->getSourceFieldName() => BunnyStreamSourceInterface::PENDING_UPLOAD,
+    ]);
+
+    try {
+      $media->save();
+      $this->fail('The media was saved although the library does not allow uploads.');
+    }
+    catch (EntityStorageException) {
+      // Expected.
+    }
+
+    $this->assertSame([], $this->getHttpRequests(), 'Bunny was not asked to create a video.');
+    $this->assertSame([], Media::loadMultiple());
+  }
+
 }

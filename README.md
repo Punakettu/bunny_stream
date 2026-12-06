@@ -80,7 +80,8 @@ item, and the browser send the file straight to Bunny Stream over
 Set the media's source field to
 `\Drupal\bunny_stream\BunnyStreamSourceInterface::PENDING_UPLOAD` and save it.
 Saving creates a video in Bunny Stream, titled with the media name, and stores
-its GUID in the source field. If Bunny Stream refuses, the save throws an
+its GUID in the source field. The media type's library must allow uploads. If
+it does not, or Bunny Stream refuses, the save throws an
 `EntityStorageException`.
 
 ```php

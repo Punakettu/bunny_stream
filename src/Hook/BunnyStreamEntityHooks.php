@@ -76,6 +76,9 @@ final readonly class BunnyStreamEntityHooks {
   /**
    * Creates the Bunny video of a pending upload.
    *
+   * Only for a library that allows uploads: elsewhere the file could never be
+   * sent, since no upload signature is given, and the video would stay empty.
+   *
    * @throws \Drupal\Core\Entity\EntityStorageException
    *   If the video could not be created.
    */
@@ -84,8 +87,11 @@ final readonly class BunnyStreamEntityHooks {
     $video_manager = $library ? $this->bunnyStreamManagerFactory->getVideoManager((string) $library->id()) : NULL;
 
     try {
-      if (!$video_manager) {
+      if (!$library || !$video_manager) {
         throw new \RuntimeException('The media type has no Bunny Stream library.');
+      }
+      if (!$library->isUploadAllowed()) {
+        throw new \RuntimeException('The Bunny Stream library does not allow uploads.');
       }
       $video = $video_manager->createVideo((string) $media->label());
     }
