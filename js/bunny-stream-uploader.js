@@ -2,11 +2,6 @@
  * @file
  * Uploads files to the Bunny videos of media items, over TUS.
  *
- * A reusable API with no user interface: the upload page and other modules'
- * forms build on it. Create the media item with its source field set to
- * \Drupal\bunny_stream\BunnyStreamSourceInterface::PENDING_UPLOAD first, which
- * creates the Bunny video when the media is saved, then upload the file to it:
- *
  * @code
  * const { promise, abort } = Drupal.bunnyStream.upload(file, {
  *   signatureUrl: Drupal.url(`media/${mediaId}/upload/signature`),
