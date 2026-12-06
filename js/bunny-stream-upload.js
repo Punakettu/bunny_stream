@@ -1,48 +1,13 @@
 /**
  * @file
- * Uploads a video file directly to Bunny Stream.
+ * The upload page's form for the video file of a media item.
  *
- * @see https://bunny.net/docs/stream/tus-resumable-uploads
+ * The file goes directly to Bunny Stream; the upload itself is done by
+ * Drupal.bunnyStream.upload().
+ *
+ * @see js/bunny-stream-uploader.js
  */
-((Drupal, once, tus) => {
-
-  /**
-   * Fetches the CSRF token for the signature request.
-   *
-   * @return {Promise<string>}
-   *   The token.
-   */
-  const getCsrfToken = async () => {
-    const response = await fetch(Drupal.url('session/token'));
-    if (!response.ok) {
-      throw new Error(`CSRF token request failed: ${response.status}`);
-    }
-    return response.text();
-  };
-
-  /**
-   * Requests a TUS upload from Drupal.
-   *
-   * @param {string} url
-   *   The signature URL.
-   *
-   * @return {Promise<object>}
-   *   The endpoint, library and video IDs, expiry, signature and title.
-   */
-  const getSignature = async (url) => {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'X-CSRF-Token': await getCsrfToken(),
-        Accept: 'application/json',
-      },
-    });
-    if (!response.ok) {
-      throw new Error(`Signature request failed: ${response.status}`);
-    }
-    return response.json();
-  };
-
+((Drupal, once) => {
   /**
    * Attaches the uploader.
    *
@@ -80,7 +45,7 @@
             }
           };
 
-          if (!tus.isSupported) {
+          if (!Drupal.bunnyStream.isSupported()) {
             input.disabled = true;
             setStatus(
               Drupal.t('Your browser does not support uploading videos.'),
@@ -91,8 +56,8 @@
 
           cancel.addEventListener('click', () => {
             if (upload) {
-              // Keep the partial upload so it can be resumed later.
-              upload.abort(false);
+              // Keeps the partial upload so it can be resumed later.
+              upload.abort();
               upload = null;
             }
             setUploading(false);
@@ -113,44 +78,8 @@
             progress.value = 0;
             setStatus(Drupal.t('Preparing upload…'));
 
-            let signature;
-            try {
-              signature = await getSignature(wrapper.dataset.signatureUrl);
-            } catch (error) {
-              setUploading(false);
-              setStatus(
-                Drupal.t('The upload could not be started. Try again later.'),
-                'error',
-              );
-              return;
-            }
-
-            upload = new tus.Upload(file, {
-              endpoint: signature.endpoint,
-              retryDelays: [0, 3000, 5000, 10000, 20000, 60000],
-              headers: {
-                AuthorizationSignature: signature.signature,
-                AuthorizationExpire: String(signature.expire),
-                VideoId: signature.videoId,
-                LibraryId: String(signature.libraryId),
-              },
-              metadata: {
-                filetype: file.type,
-                title: signature.title,
-              },
-              // Tie resumable uploads to the Bunny video, so the same file
-              // uploaded to another media starts a new upload.
-              fingerprint: () =>
-                Promise.resolve(
-                  [
-                    'bunny-stream',
-                    signature.videoId,
-                    file.name,
-                    file.size,
-                    file.lastModified,
-                  ].join('-'),
-                ),
-              removeFingerprintOnSuccess: true,
+            const current = Drupal.bunnyStream.upload(file, {
+              signatureUrl: wrapper.dataset.signatureUrl,
               onProgress: (bytesUploaded, bytesTotal) => {
                 const percentage = Math.floor(
                   (bytesUploaded / bytesTotal) * 100,
@@ -162,41 +91,45 @@
                   }),
                 );
               },
-              onError: () => {
-                upload = null;
-                setUploading(false);
-                setStatus(
-                  Drupal.t(
-                    'The upload failed. Choose the same file again to continue.',
-                  ),
-                  'error',
-                );
-              },
-              onSuccess: () => {
-                upload = null;
-                setUploading(false);
-                input.hidden = true;
-                status.textContent = '';
-                const message = document.createElement('p');
-                message.textContent = Drupal.t(
-                  'Upload complete. Bunny Stream is now processing the video.',
-                );
-                const link = document.createElement('a');
-                link.href = wrapper.dataset.mediaUrl;
-                link.textContent = Drupal.t('Back to the media');
-                status.append(message, link);
-                status.dataset.type = 'status';
-              },
             });
+            upload = current;
 
-            const previousUploads = await upload.findPreviousUploads();
-            if (previousUploads.length) {
-              upload.resumeFromPreviousUpload(previousUploads[0]);
+            try {
+              await current.promise;
+            } catch (error) {
+              // Cancelled: the cancel button has updated the page already.
+              if (error.name === 'AbortError') {
+                return;
+              }
+              upload = null;
+              setUploading(false);
+              setStatus(
+                error.stage === 'signature'
+                  ? Drupal.t('The upload could not be started. Try again later.')
+                  : Drupal.t(
+                      'The upload failed. Choose the same file again to continue.',
+                    ),
+                'error',
+              );
+              return;
             }
-            upload.start();
+
+            upload = null;
+            setUploading(false);
+            input.hidden = true;
+            status.textContent = '';
+            const message = document.createElement('p');
+            message.textContent = Drupal.t(
+              'Upload complete. Bunny Stream is now processing the video.',
+            );
+            const link = document.createElement('a');
+            link.href = wrapper.dataset.mediaUrl;
+            link.textContent = Drupal.t('Back to the media');
+            status.append(message, link);
+            status.dataset.type = 'status';
           });
         },
       );
     },
   };
-})(Drupal, once, window.tus);
+})(Drupal, once);

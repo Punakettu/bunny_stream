@@ -8,6 +8,16 @@ tus-js-client:
   js:
     /libraries/tus-js-client/dist/tus.min.js: { minified: true }
 
+# Drupal.bunnyStream.upload(): uploads a file to the Bunny video of a media
+# item. No user interface; see js/bunny-stream-uploader.js and README.md.
+uploader:
+  js:
+    js/bunny-stream-uploader.js: {}
+  dependencies:
+    - core/drupal
+    - bunny_stream/tus-js-client
+
+# The upload page's form.
 upload:
   js:
     js/bunny-stream-upload.js: {}
@@ -17,4 +27,4 @@ upload:
   dependencies:
     - core/drupal
     - core/once
-    - bunny_stream/tus-js-client
+    - bunny_stream/uploader
